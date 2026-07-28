@@ -196,6 +196,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/telemetry/session/reset")
     async def telemetry_reset() -> dict[str, object]:
         previous, new = app.state.telemetry_store.reset()
+        app.state.analysis_orchestrator.clear_cache()
         return {
             "previous_session_id": previous,
             "new_session_id": new,
@@ -210,6 +211,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "default_chain": ["gemini", "groq", "local"],
             "gemini_configured": bool(settings.gemini_api_key),
             "groq_configured": bool(settings.groq_api_key),
+            "gemini_cooldown_active": app.state.analysis_orchestrator.cooldown_active("gemini"),
+            "groq_cooldown_active": app.state.analysis_orchestrator.cooldown_active("groq"),
+            "azure_openai_configured": bool(
+                settings.enable_azure_openai and settings.azure_openai_api_key
+            ),
+            "cloud_providers_allowed": settings.ai_allow_cloud_providers,
             "local_available": True,
             "cloud_calls_are_user_triggered": True,
         }
@@ -218,7 +225,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def analyze_session(body: AnalysisSelection) -> dict[str, object]:
         summary = app.state.telemetry_store.summary()
         result: dict[str, object] = await app.state.analysis_orchestrator.analyze(
-            sanitize(summary), body.provider
+            sanitize(summary),
+            body.provider,
+            f"{app.state.telemetry_store.session_id}:session:{body.provider}:"
+            f"{app.state.telemetry_store.revision}",
+            body.force_refresh,
         )
         return result
 
@@ -239,7 +250,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse(status_code=404, content=missing.model_dump())
         payload = item.model_dump(mode="json")
         payload["event_names"] = [event.event_name for event in events]
-        result = await app.state.analysis_orchestrator.analyze(sanitize(payload), body.provider)
+        result = await app.state.analysis_orchestrator.analyze(
+            sanitize(payload),
+            body.provider,
+            f"{item.session_id}:{request_id}:{body.provider}:{app.state.telemetry_store.revision}",
+            body.force_refresh,
+        )
         return JSONResponse(result)
 
     @app.get("/api/telemetry/requests/{request_id}/export")

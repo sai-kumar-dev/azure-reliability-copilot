@@ -21,5 +21,30 @@
     <div><span>Request ID</span><code id="requestId">—</code></div><div><span>Duration</span><strong id="duration">—</strong></div>
     <pre id="output">Choose an action to begin.</pre></section>
   <aside><strong>Responsible AI notice:</strong> AI conclusions are probabilistic, use only supplied aggregate telemetry, and require validation by a human engineer.</aside>
+  <section id="live-telemetry" class="console" aria-labelledby="telemetry-title">
+    <div class="console-head"><div><p class="eyebrow">PROCESS-LOCAL</p><h2 id="telemetry-title">Live Session Telemetry</h2></div>
+      <div id="provider-status" aria-live="polite">Loading provider status…</div></div>
+    <div id="metric-cards" class="metrics" aria-label="Session reliability summary"></div>
+    <div class="controls">
+      <label><input id="auto-refresh" type="checkbox" checked> Auto-refresh</label>
+      <button id="refresh-telemetry" type="button">Refresh now</button>
+      <label><input id="include-health" type="checkbox"> Include health</label>
+      <label><input id="include-static" type="checkbox"> Include static</label>
+      <label>Status <input id="status-filter" inputmode="numeric" placeholder="e.g. 503"></label>
+      <label>Route <input id="route-filter" placeholder="/api/orders"></label>
+      <label>Failure <select id="failure-filter"><option value="">All</option><option>none</option><option>payment_timeout</option><option>inventory_failure</option><option>slow_request</option><option>validation_error</option><option>unexpected_error</option></select></label>
+      <label>Success <select id="success-filter"><option value="">All</option><option value="true">Successful</option><option value="false">Failed</option></select></label>
+      <label>Provider <select id="provider-selector"><option value="auto">Automatic: Gemini → Groq → Local</option><option value="local">Local only</option><option value="gemini">Gemini preferred</option><option value="groq">Groq preferred</option><option value="azure_openai">Azure OpenAI</option><option value="configured">Configured chain</option></select></label>
+      <button id="analyze-session" type="button">Analyze session</button>
+      <a class="button" href="/api/telemetry/export?format=json">Export JSON</a>
+      <a class="button" href="/api/telemetry/export?format=csv">Export CSV</a>
+      <button id="reset-session" class="danger" type="button">Reset session</button>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Time</th><th>Method</th><th>Route</th><th>Status</th><th>Latency</th><th>Failure type</th><th>Request ID</th><th>Actions</th></tr></thead><tbody id="request-rows"></tbody></table></div>
+    <section id="session-analysis" class="analysis-panel" aria-live="polite"><h3>Session analysis</h3><p>No analysis requested.</p></section>
+  </section>
+  <dialog id="request-dialog"><form method="dialog"><button aria-label="Close request details">Close</button></form>
+    <h2>Request details</h2><div id="request-detail"></div><div id="request-analysis"></div></dialog>
+  <aside>Cloud AI analysis is advisory and receives only sanitized aggregate telemetry. Gemini is attempted first, Groq is used as fallback, and deterministic local analysis remains available. Validate probable causes with Application Insights, KQL, traces, and human investigation.</aside>
 </main><script src="/static/app.js"></script>
 </body></html>

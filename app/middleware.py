@@ -28,7 +28,9 @@ class CorrelationMiddleware(BaseHTTPMiddleware):
         request.state.request_id = request_id
         start = time.perf_counter()
         started_at = datetime.now(UTC)
-        tracked = not request.url.path.startswith(("/static/", "/favicon.ico"))
+        tracked = not request.url.path.startswith(("/static/", "/favicon.ico")) and not (
+            request.url.path.endswith("/analyze")
+        )
         if tracked:
             self.store.record(
                 "request_started",

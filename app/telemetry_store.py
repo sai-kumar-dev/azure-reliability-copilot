@@ -60,6 +60,7 @@ class SessionTelemetryStore:
         with self._lock:
             previous = getattr(self, "session_id", "")
             self.session_id, self.started_at = uuid4().hex, datetime.now(UTC)
+            self.revision = 0
             self.events: deque[TelemetryEvent] = deque(maxlen=self.max_events)
             self.requests: deque[RequestTelemetrySummary] = deque(maxlen=self.max_requests)
             self.record("telemetry_session_started", "-", "Session telemetry started")
@@ -77,6 +78,7 @@ class SessionTelemetryStore:
                     **allowed,
                 )
             )
+            self.revision += 1
 
     def finish(
         self,
@@ -106,6 +108,7 @@ class SessionTelemetryStore:
                     event_names=names,
                 )
             )
+            self.revision += 1
 
     def list_requests(
         self,
