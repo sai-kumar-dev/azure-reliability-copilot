@@ -26,3 +26,21 @@ If a credential is compromised, revoke/rotate it in Azure, update App Service or
 reference and GitHub environment secrets, restart, confirm health, and inspect audit logs. Never
 paste secrets into tickets. Remove all resources only with the explicit destroy command after
 verifying the resource-group name.
+
+## Session console and providers
+
+Generate scenarios, filter the request table, open a timeline, and export request/session evidence.
+Analysis is user-triggered. Configure Gemini with `GEMINI_API_KEY`/`GEMINI_MODEL`, Groq with
+`GROQ_API_KEY`/`GROQ_MODEL`, or manually enable Azure OpenAI with its four settings and
+`ENABLE_AZURE_OPENAI=true`. Check `/api/ai/status` without exposing keys. Use
+`AI_ALLOW_CLOUD_PROVIDERS=false` for offline mode.
+
+Test fallback safely with mocked tests or by disabling a provider—never damage a real key.
+Quota/authentication/transport failures may place that process's provider in cooldown; wait for
+expiry or restart in development. `force_refresh=true` bypasses analysis cache. Invalid structured
+output and timeouts fall through to the next provider/local. Remove a compromised App Service
+setting, rotate it at the provider, update secure storage, and restart.
+
+Reset clears only process-local telemetry/cache. Restart and each worker/instance have independent
+state. Application Insights/KQL remain the durable investigation path. Missing telemetry checks:
+connection string presence, export toggle, stdout, ingestion delay, and instance/worker selection.

@@ -44,3 +44,17 @@ Check readiness; submit success; trigger 504 and 503; show JSON log/request ID; 
 generate traffic; run a KQL query if Azure is available; summarize the sample; compare evidence.
 If Azure is unavailable, use local JSON logs, response headers, deterministic scenarios, and the
 local summary. Be explicit that dependencies and Azure deployment are simulated/not claimed.
+
+## Current design answers
+
+Process-local telemetry makes the demo immediate and bounded without a database; it is not a
+distributed source of truth. Gemini is primary for schema-constrained explanation, Groq provides
+provider diversity, and deterministic local analysis guarantees offline operation. Python—not an
+LLM—calculates metrics. Schema validation and sanitized aggregates prevent raw-log disclosure and
+unsupported output. Cooldown protects quotas after terminal failures; revision-aware caching avoids
+repeating identical analysis. No worker, WebSocket, or queue is needed for two-second browser
+polling. Multiple App Service workers have separate stores/caches, so production investigation
+uses Application Insights. Secrets remain server-side and should use Key Vault references.
+
+Future read-only Application Insights querying would use managed identity, allowlisted KQL
+templates, bounded time ranges, tenant authorization, and the same sanitization boundary.

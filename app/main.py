@@ -53,7 +53,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.order_service = OrderService(settings, logger, app.state.telemetry_store)
     app.state.summarizer = build_summarizer(settings, logger)
-    app.state.analysis_orchestrator = AnalysisOrchestrator(settings)
+    app.state.analysis_orchestrator = AnalysisOrchestrator(
+        settings, app.state.telemetry_store, logger
+    )
     app.add_middleware(CorrelationMiddleware, logger=logger, store=app.state.telemetry_store)
     if settings.allowed_origins:
         app.add_middleware(
@@ -65,7 +67,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     def problem(request: Request, exc: ServiceError) -> JSONResponse:
-        failure_type = exc.problem_type.replace("-", "_")
+        failure_type = {
+            "controlled-validation": "validation_error",
+            "payment-timeout": "payment_timeout",
+            "inventory-failure": "inventory_failure",
+        }.get(exc.problem_type, "unexpected_error")
         logger.warning(
             "Order processing failed",
             extra={"event_name": "order_processing_failed", "failure_type": failure_type},
@@ -136,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         success: bool | None = None,
         include_health: bool = False,
         include_static: bool = False,
+        include_internal: bool = False,
     ) -> dict[str, object]:
         rows = app.state.telemetry_store.list_requests(
             min(max(limit, 1), 500),
@@ -145,9 +152,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             route,
             failure_type,
             success,
+            include_internal,
         )
         return {
             "session_id": app.state.telemetry_store.session_id,
+            "business_revision": app.state.telemetry_store.revision,
             "requests": [r.model_dump(mode="json") for r in rows],
             "total_matching_count": len(rows),
             "applied_filters": {
@@ -157,6 +166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "success": success,
                 "include_health": include_health,
                 "include_static": include_static,
+                "include_internal": include_internal,
             },
         }
 
@@ -230,6 +240,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             f"{app.state.telemetry_store.session_id}:session:{body.provider}:"
             f"{app.state.telemetry_store.revision}",
             body.force_refresh,
+            "session_analysis",
+            app.state.telemetry_store.session_id,
         )
         return result
 
@@ -248,6 +260,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 request_id=request.state.request_id,
             )
             return JSONResponse(status_code=404, content=missing.model_dump())
+        if item.category != "business":
+            ineligible = ProblemDetail(
+                type="https://example.local/problems/analysis-ineligible",
+                title="Request is not eligible for AI analysis",
+                status=422,
+                detail="Internal control requests are excluded from AI analysis.",
+                instance=request.url.path,
+                request_id=request.state.request_id,
+            )
+            return JSONResponse(status_code=422, content=ineligible.model_dump())
         payload = item.model_dump(mode="json")
         payload["event_names"] = [event.event_name for event in events]
         result = await app.state.analysis_orchestrator.analyze(
@@ -255,6 +277,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             body.provider,
             f"{item.session_id}:{request_id}:{body.provider}:{app.state.telemetry_store.revision}",
             body.force_refresh,
+            "request_analysis",
+            request_id,
         )
         return JSONResponse(result)
 
@@ -296,8 +320,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.get("/api/telemetry/export")
-    async def telemetry_export(format: str = "json") -> Response:
-        rows = app.state.telemetry_store.list_requests(500, True)
+    async def telemetry_export(format: str = "json", include_internal: bool = False) -> Response:
+        rows = app.state.telemetry_store.list_requests(500, include_internal=include_internal)
         name = f"reliability-session-{app.state.telemetry_store.session_id[:8]}"
         if format == "csv":
             out = io.StringIO()

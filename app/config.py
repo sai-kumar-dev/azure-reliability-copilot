@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     app_name: str = "Azure Reliability Copilot"
     app_env: str = "development"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.1"
     log_level: str = "INFO"
     applicationinsights_connection_string: str | None = None
     otel_service_name: str = "azure-reliability-copilot"

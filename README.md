@@ -2,6 +2,28 @@
 
 An observable FastAPI reliability lab for deterministic failure investigation on Azure.
 
+> An observable FastAPI reliability lab with bounded process-local telemetry, Azure Application
+> Insights integration, KQL investigation workflows, and schema-validated AI analysis using
+> Gemini, Groq, Azure OpenAI, and deterministic local fallback.
+
+## Local Session Telemetry and AI analysis
+
+The browser console records bounded request summaries and correlated business events for the
+current process only (default 500 requests/1,000 events). It supports filters, timelines, JSON/CSV
+session exports, per-request export, and user-triggered request/session analysis. It stores no
+request bodies, arbitrary headers, cookies, credentials, stack traces, or raw logs.
+
+Automatic analysis follows Gemini → Groq → deterministic local. Azure OpenAI is a manual option.
+Every cloud result is schema validated; failures use safe reason codes and fall through without
+breaking core reliability features. A two-call semaphore bounds cloud concurrency, terminal
+failures open a 60-second process-local cooldown, and successful analyses use a bounded cache
+keyed by session/request, provider mode, and telemetry revision. `force_refresh` bypasses cache.
+Polling never calls AI, and provider clients are created lazily only after a user requests cloud
+analysis. Set `AI_ALLOW_CLOUD_PROVIDERS=false` or select Local for offline-only operation.
+
+Local telemetry is non-durable, clears at restart, and differs per worker or App Service instance.
+Application Insights remains the durable distributed source of truth.
+
 [![CI](https://github.com/OWNER/azure-reliability-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/azure-reliability-copilot/actions/workflows/ci.yml)
 
 > Replace `OWNER` after creating the GitHub repository. This project has no claimed live deployment.
@@ -71,13 +93,11 @@ Open dashboard `http://localhost:8000`, OpenAPI `/docs`, liveness `/health/live`
 |---|---|---|
 | `APP_NAME` | Azure Reliability Copilot | Display name |
 | `APP_ENV` | development | Environment metadata |
-| `APP_VERSION` | 0.1.0 | Service version |
+| `APP_VERSION` | 0.2.0 | Service version |
 | `LOG_LEVEL` | INFO | Log threshold |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | empty | **Secret**, Azure export credential |
 | `OTEL_SERVICE_NAME` | azure-reliability-copilot | Telemetry service name |
 | `ENABLE_AZURE_MONITOR` | true | Attempt export when configured |
-| `ENABLE_AI_SUMMARIZER` | false | Enable selected AI provider |
-| `AI_PROVIDER` | local | `local` or `azure_openai` |
 | `AZURE_OPENAI_ENDPOINT` | empty | Azure OpenAI endpoint |
 | `AZURE_OPENAI_API_KEY` | empty | **Secret**, provider key |
 | `AZURE_OPENAI_DEPLOYMENT` | empty | Model deployment |
@@ -85,6 +105,25 @@ Open dashboard `http://localhost:8000`, OpenAPI `/docs`, liveness `/health/live`
 | `SIMULATED_PAYMENT_TIMEOUT_MS` | 500 | Deterministic delay |
 | `SIMULATED_SLOW_REQUEST_MS` | 1200 | Deterministic slow delay |
 | `CORS_ALLOWED_ORIGINS` | empty | Comma-separated exact origins |
+
+Current analysis settings are `ENABLE_AI_ANALYSIS`, `AI_PRIMARY_PROVIDER`,
+`AI_SECONDARY_PROVIDER`, `AI_FINAL_FALLBACK_PROVIDER`, `AI_ALLOW_CLOUD_PROVIDERS`,
+`AI_MAX_INPUT_CHARS`, `AI_MAX_EVIDENCE_ITEMS`, `AI_MAX_OUTPUT_TOKENS`,
+`AI_MAX_CONCURRENT_REQUESTS`, `AI_PROVIDER_FAILURE_COOLDOWN_SECONDS`,
+`AI_INCLUDE_PROVIDER_DIAGNOSTICS`, `GEMINI_API_KEY` (**secret**), `GEMINI_MODEL`,
+`GEMINI_TIMEOUT_SECONDS`, `GEMINI_TEMPERATURE`, `GROQ_API_KEY` (**secret**), `GROQ_MODEL`,
+`GROQ_TIMEOUT_SECONDS`, `GROQ_TEMPERATURE`, `GROQ_REASONING_EFFORT`,
+`ENABLE_AZURE_OPENAI`, `SESSION_MAX_EVENTS`, `SESSION_MAX_REQUESTS`, and
+`SESSION_POLL_INTERVAL_SECONDS`. Safe defaults and blank secret placeholders are in `.env.example`.
+
+Direct cloud-provider checks are opt-in and never print keys:
+
+```powershell
+python scripts/verify_ai_providers.py --provider gemini
+python scripts/verify_ai_providers.py --provider groq
+```
+
+A local fallback is intentionally reported as a failed direct cloud verification.
 
 ## Quality and containers
 

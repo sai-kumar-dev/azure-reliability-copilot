@@ -42,3 +42,27 @@ input, sanitized boundary exceptions, and least-privilege deployment identity. T
 in-process simulation and prepared telemetry: excellent repeatability, but no proof of real
 dependency behaviour. Production evolution would add authentication, read-only Monitor queries,
 SLOs/alerts, deployment slots, and policy-controlled remediation.
+## Session telemetry and provider lifecycle
+
+The middleware and order service write typed events directly to a locked, bounded deque. Each
+mutation increments a session revision. Analysis cache keys combine session ID, request/session
+marker, provider mode, and revision; reset clears the cache. Cloud calls cross a sanitizer boundary,
+enter a two-slot semaphore, and return Pydantic-validated content. Authentication, quota,
+transport, or configuration failures open a short process-local cooldown.
+
+```mermaid
+sequenceDiagram
+  User->>API: Analyze session (auto)
+  API->>Store: Read sanitized aggregate + revision
+  API->>Orchestrator: Cache key + facts
+  Orchestrator->>Gemini: Schema-constrained request
+  Gemini--xOrchestrator: Safe failure
+  Orchestrator->>Groq: Strict JSON schema
+  Groq--xOrchestrator: Safe failure
+  Orchestrator->>Local: Deterministic analysis
+  Orchestrator-->>API: Content + attempts/fallback/latency
+```
+
+Azure OpenAI manual mode is Azure OpenAI → local and never enters the automatic chain.
+Each worker/instance has an independent store, revision, cache, cooldown, and semaphore.
+Application Insights receives durable distributed telemetry separately.

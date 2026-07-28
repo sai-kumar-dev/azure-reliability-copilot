@@ -14,7 +14,9 @@ aside{margin-top:1rem;color:#c6d3e3}
 .metric strong{display:block;font-size:1.4rem}.controls{display:flex;flex-wrap:wrap;gap:.7rem;align-items:end}
 .controls label{min-width:120px}.controls button,.button{margin:0;text-decoration:none;padding:.75rem;border-radius:7px}
 .danger{background:#f68f8f}.table-wrap{overflow:auto;margin:1rem 0}table{width:100%;border-collapse:collapse}
-th,td{text-align:left;padding:.65rem;border-bottom:1px solid #29415d;white-space:nowrap}td code{font-size:.75rem}
+table{min-width:980px}th,td{text-align:left;padding:.65rem;border-bottom:1px solid #29415d;white-space:nowrap}
+.request-id{display:inline-block;max-width:14ch;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;font:monospace}
+.table-actions{display:flex;align-items:center;gap:.45rem}.table-actions button{margin:0}.table-actions a{margin-left:.25rem}
 dialog{color:inherit;max-width:780px;width:calc(100% - 2rem)}dialog::backdrop{background:#000a}
 .timeline{border-left:2px solid #54d6c4;padding-left:1rem}.muted{color:#8ca1b8}
 @media(max-width:650px){main{padding:2rem 1rem}.console-head{display:block}.controls>*{width:100%}}

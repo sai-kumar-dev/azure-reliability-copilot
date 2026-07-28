@@ -27,7 +27,7 @@ class StubProvider:
 
 @pytest.mark.asyncio
 async def test_cache_reuse_and_force_refresh() -> None:
-    orchestrator = AnalysisOrchestrator(Settings(enable_azure_monitor=False))
+    orchestrator = AnalysisOrchestrator(Settings(enable_azure_monitor=False, _env_file=None))
     local = StubProvider("local")
     orchestrator.providers["local"] = local
     first = await orchestrator.analyze({}, "local", "key")
@@ -39,7 +39,7 @@ async def test_cache_reuse_and_force_refresh() -> None:
 
 @pytest.mark.asyncio
 async def test_terminal_failure_opens_cooldown_and_skips_provider() -> None:
-    settings = Settings(enable_azure_monitor=False, gemini_api_key="placeholder")
+    settings = Settings(enable_azure_monitor=False, gemini_api_key="placeholder", _env_file=None)
     orchestrator = AnalysisOrchestrator(settings)
     gemini = StubProvider("gemini", "provider_rate_limited")
     local = StubProvider("local")
@@ -53,7 +53,7 @@ async def test_terminal_failure_opens_cooldown_and_skips_provider() -> None:
 
 @pytest.mark.asyncio
 async def test_local_never_enters_cooldown() -> None:
-    orchestrator = AnalysisOrchestrator(Settings(enable_azure_monitor=False))
+    orchestrator = AnalysisOrchestrator(Settings(enable_azure_monitor=False, _env_file=None))
     assert not orchestrator.cooldown_active("local")
 
 

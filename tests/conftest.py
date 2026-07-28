@@ -8,6 +8,7 @@ from app.main import create_app
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
+        _env_file=None,
         enable_azure_monitor=False,
         simulated_payment_timeout_ms=0,
         simulated_slow_request_ms=1,

@@ -26,3 +26,10 @@ Acceptable: “The probable cause is payment timeout, supported by eight 504 res
 dependency latency and timeout settings.”
 
 Unacceptable: “Payment is definitely down; increase every timeout and retry indefinitely.”
+
+Cloud analysis is advisory. Deterministic Python computes metrics; models explain only sanitized,
+bounded structured facts. Gemini free-tier data handling and Groq quotas depend on provider terms,
+so operators must review current policies before enabling them. Local-only and global cloud-disable
+modes avoid provider disclosure. Providers receive no tools, browsing, code execution, raw logs,
+or remediation authority. Refusal, outage, timeout, quota, or invalid schema triggers fallback.
+Prompts and full responses are not logged; hidden reasoning is neither requested nor exposed.

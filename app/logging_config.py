@@ -13,7 +13,22 @@ request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id
 class JsonFormatter(logging.Formatter):
     """Small JSON formatter that only emits approved contextual fields."""
 
-    fields = ("event_name", "method", "route", "status_code", "latency_ms", "failure_type")
+    fields = (
+        "event_name",
+        "method",
+        "route",
+        "status_code",
+        "latency_ms",
+        "failure_type",
+        "provider",
+        "model",
+        "operation",
+        "fallback_reason",
+        "exception_type",
+        "http_status",
+        "input_size_chars",
+        "schema_name",
+    )
 
     def __init__(self, settings: Settings) -> None:
         super().__init__()

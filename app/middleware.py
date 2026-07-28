@@ -15,6 +15,20 @@ from app.telemetry_store import SessionTelemetryStore
 SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 
 
+def request_category(path: str) -> str:
+    if path.startswith("/health/"):
+        return "health"
+    if path.startswith(("/static/", "/favicon.ico")):
+        return "static"
+    if path.startswith("/api/telemetry/"):
+        return "observability_control"
+    if path == "/api/ai/status":
+        return "ai_control"
+    if path == "/":
+        return "dashboard"
+    return "business"
+
+
 class CorrelationMiddleware(BaseHTTPMiddleware):
     def __init__(self, app: object, logger: logging.Logger, store: SessionTelemetryStore) -> None:
         super().__init__(app)  # type: ignore[arg-type]
@@ -28,9 +42,8 @@ class CorrelationMiddleware(BaseHTTPMiddleware):
         request.state.request_id = request_id
         start = time.perf_counter()
         started_at = datetime.now(UTC)
-        tracked = not request.url.path.startswith(("/static/", "/favicon.ico")) and not (
-            request.url.path.endswith("/analyze")
-        )
+        category = request_category(request.url.path)
+        tracked = category != "static"
         if tracked:
             self.store.record(
                 "request_started",
@@ -38,6 +51,8 @@ class CorrelationMiddleware(BaseHTTPMiddleware):
                 "Request started",
                 method=request.method,
                 route=request.url.path,
+                metadata={"category": category},
+                increment_revision=category == "business",
             )
         set_span_attributes(
             **{
@@ -71,6 +86,8 @@ class CorrelationMiddleware(BaseHTTPMiddleware):
                 status_code=response.status_code,
                 latency_ms=latency,
                 failure_type=failure,
+                metadata={"category": category},
+                increment_revision=category == "business",
             )
             self.store.finish(
                 request_id,
@@ -80,6 +97,7 @@ class CorrelationMiddleware(BaseHTTPMiddleware):
                 response.status_code,
                 latency,
                 failure,
+                category,
             )
         self.logger.info(
             "Request completed",

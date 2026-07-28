@@ -21,3 +21,11 @@ store, or automatic secret rotation. Before production, add Entra authentication
 rate limits, restrictive CORS and network access, Key Vault managed identity, TLS/domain controls,
 dependency/container scanning, signed artifacts, hardened headers, threat modeling, alerts,
 backups where state is introduced, and an incident-response owner.
+
+Gemini, Groq, and Azure OpenAI calls are server-side only; keys never enter browser assets.
+Production should use managed secret storage/Key Vault references, restrictive App Service
+settings access, and documented rotation. Prompts and raw provider responses are not logged.
+Sanitization, input/output bounds, schema validation, cloud concurrency limits, cooldown, and
+local-only/cloud-disable modes reduce exposure and quota abuse. Exports remain accessible to any
+network client because this MVP intentionally has no authentication; protect the service before
+using non-synthetic telemetry.
