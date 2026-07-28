@@ -50,6 +50,16 @@ class CorrelationMiddleware(BaseHTTPMiddleware):
         response.headers["X-Request-ID"] = request_id
         if tracked:
             failure = getattr(request.state, "failure_type", "none")
+            if failure == "none":
+                _, correlated = self.store.detail(request_id)
+                failure = next(
+                    (
+                        event.failure_type
+                        for event in reversed(correlated)
+                        if event.failure_type != "none"
+                    ),
+                    "none",
+                )
             self.store.record(
                 "request_completed",
                 request_id,

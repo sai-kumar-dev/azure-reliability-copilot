@@ -5,13 +5,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from app.config import Settings, get_settings
 from app.dependencies import get_order_service, get_summarizer
@@ -19,6 +20,7 @@ from app.exceptions import ServiceError
 from app.logging_config import configure_logging
 from app.middleware import CorrelationMiddleware
 from app.models import IncidentPayload, IncidentSummary, OrderRequest, OrderResult, ProblemDetail
+from app.sanitizer import sanitize
 from app.services.ai_orchestrator import AnalysisOrchestrator
 from app.services.incident_summarizer import IncidentSummarizer, build_summarizer
 from app.services.order_service import OrderService
@@ -26,6 +28,11 @@ from app.telemetry import configure_telemetry, record_exception, set_span_attrib
 from app.telemetry_store import SessionTelemetryStore
 
 STATIC = Path(__file__).parent / "static"
+
+
+class AnalysisSelection(BaseModel):
+    provider: Literal["auto", "local", "gemini", "groq", "azure_openai", "configured"] = "auto"
+    force_refresh: bool = False
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -41,9 +48,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
     app.state.settings = settings
     app.state.monitor_status = monitor_status
-    app.state.order_service = OrderService(settings, logger)
+    app.state.telemetry_store = SessionTelemetryStore(
+        settings.session_max_events, settings.session_max_requests
+    )
+    app.state.order_service = OrderService(settings, logger, app.state.telemetry_store)
     app.state.summarizer = build_summarizer(settings, logger)
-    app.state.telemetry_store = SessionTelemetryStore()
     app.state.analysis_orchestrator = AnalysisOrchestrator(settings)
     app.add_middleware(CorrelationMiddleware, logger=logger, store=app.state.telemetry_store)
     if settings.allowed_origins:
@@ -56,9 +65,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     def problem(request: Request, exc: ServiceError) -> JSONResponse:
+        failure_type = exc.problem_type.replace("-", "_")
         logger.warning(
             "Order processing failed",
-            extra={"event_name": "order_processing_failed", "failure_type": exc.problem_type},
+            extra={"event_name": "order_processing_failed", "failure_type": failure_type},
+        )
+        app.state.telemetry_store.record(
+            "order_processing_failed",
+            request.state.request_id,
+            "Order processing failed",
+            failure_type=failure_type,
         )
         record_exception(exc)
         set_span_attributes(**{"app.failure_type": exc.problem_type})
@@ -113,14 +129,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/telemetry/session")
     async def telemetry_session(
-        limit: int = 100, include_health: bool = False
+        limit: int = 100,
+        status: int | None = None,
+        route: str | None = None,
+        failure_type: str | None = None,
+        success: bool | None = None,
+        include_health: bool = False,
+        include_static: bool = False,
     ) -> dict[str, object]:
-        rows = app.state.telemetry_store.list_requests(min(max(limit, 1), 500), include_health)
+        rows = app.state.telemetry_store.list_requests(
+            min(max(limit, 1), 500),
+            include_health,
+            include_static,
+            status,
+            route,
+            failure_type,
+            success,
+        )
         return {
             "session_id": app.state.telemetry_store.session_id,
             "requests": [r.model_dump(mode="json") for r in rows],
             "total_matching_count": len(rows),
-            "applied_filters": {"include_health": include_health},
+            "applied_filters": {
+                "status": status,
+                "route": route,
+                "failure_type": failure_type,
+                "success": success,
+                "include_health": include_health,
+                "include_static": include_static,
+            },
         }
 
     @app.get("/api/telemetry/session/summary")
@@ -178,22 +215,69 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     @app.post("/api/telemetry/session/analyze")
-    async def analyze_session(provider: str = "local") -> dict[str, object]:
+    async def analyze_session(body: AnalysisSelection) -> dict[str, object]:
         summary = app.state.telemetry_store.summary()
-        return {
-            "requested_provider": provider,
-            "attempted_providers": ["local"],
-            "generated_by": "local",
-            "model": "deterministic-v1",
-            "fallback_used": provider != "local",
-            "fallback_reason": "provider_not_configured" if provider != "local" else None,
-            "provider_latency_ms": 0,
-            "total_latency_ms": 0,
-            "cloud_used": False,
-            "confidence": "high",
-            "summary": f"Session contains {summary['total_requests']} requests.",
-            "limitations": ["Process-local telemetry only.", "Human validation is required."],
-        }
+        result: dict[str, object] = await app.state.analysis_orchestrator.analyze(
+            sanitize(summary), body.provider
+        )
+        return result
+
+    @app.post("/api/telemetry/requests/{request_id}/analyze")
+    async def analyze_request(
+        request_id: str, body: AnalysisSelection, request: Request
+    ) -> JSONResponse:
+        item, events = app.state.telemetry_store.detail(request_id)
+        if item is None:
+            missing = ProblemDetail(
+                type="https://example.local/problems/not-found",
+                title="Telemetry request not found",
+                status=404,
+                detail="The request is not present in this local session.",
+                instance=request.url.path,
+                request_id=request.state.request_id,
+            )
+            return JSONResponse(status_code=404, content=missing.model_dump())
+        payload = item.model_dump(mode="json")
+        payload["event_names"] = [event.event_name for event in events]
+        result = await app.state.analysis_orchestrator.analyze(sanitize(payload), body.provider)
+        return JSONResponse(result)
+
+    @app.get("/api/telemetry/requests/{request_id}/export")
+    async def request_export(request_id: str, request: Request) -> Response:
+        item, events = app.state.telemetry_store.detail(request_id)
+        if item is None:
+            missing = ProblemDetail(
+                type="https://example.local/problems/not-found",
+                title="Telemetry request not found",
+                status=404,
+                detail="The request is not present in this local session.",
+                instance=request.url.path,
+                request_id=request.state.request_id,
+            )
+            return JSONResponse(status_code=404, content=missing.model_dump())
+        first = events[0].timestamp if events else item.started_at
+        payload = sanitize(
+            {
+                "exported_at": datetime.now(UTC),
+                "session_id": item.session_id,
+                "request": item.model_dump(mode="json"),
+                "events": [
+                    {
+                        **event.model_dump(mode="json"),
+                        "relative_ms": round((event.timestamp - first).total_seconds() * 1000, 2),
+                    }
+                    for event in events
+                ],
+                "interpretation": f"{item.method} {item.route} returned {item.status_code}.",
+            }
+        )
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        filename = f"reliability-request-{request_id[:8]}-{stamp}.json"
+        return Response(
+            json.dumps(payload, default=str),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
     @app.get("/api/telemetry/export")
     async def telemetry_export(format: str = "json") -> Response:

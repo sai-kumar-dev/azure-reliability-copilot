@@ -108,10 +108,26 @@ class SessionTelemetryStore:
             )
 
     def list_requests(
-        self, limit: int = 100, include_health: bool = False
+        self,
+        limit: int = 100,
+        include_health: bool = False,
+        include_static: bool = False,
+        status: int | None = None,
+        route: str | None = None,
+        failure_type: str | None = None,
+        success: bool | None = None,
     ) -> list[RequestTelemetrySummary]:
-        rows = reversed(self.requests)
-        return [r for r in rows if include_health or not r.route.startswith("/health")][:limit]
+        rows = list(reversed(self.requests))
+        return [
+            r
+            for r in rows
+            if (include_health or not r.route.startswith("/health"))
+            and (include_static or not r.route.startswith(("/static/", "/favicon.ico")))
+            and (status is None or r.status_code == status)
+            and (route is None or r.route == route)
+            and (failure_type is None or r.failure_type == failure_type)
+            and (success is None or r.success is success)
+        ][:limit]
 
     def detail(
         self, request_id: str
