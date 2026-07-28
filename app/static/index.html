@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Azure Reliability Copilot</title><link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<main>
+  <header><p class="eyebrow">OBSERVABILITY LAB</p><h1>Azure Reliability Copilot</h1>
+    <p>Trigger deterministic order scenarios, inspect correlation data, and summarize evidence.</p></header>
+  <section class="grid">
+    <article><h2>Service health</h2><button id="health">Check health</button></article>
+    <article><h2>Order simulation</h2><label>Scenario<select id="scenario">
+      <option value="none">Successful order</option><option value="payment_timeout">Payment timeout</option>
+      <option value="inventory_failure">Inventory failure</option><option value="slow_request">Slow request</option>
+      <option value="validation_error">Validation failure</option></select></label>
+      <button id="submit">Submit order</button></article>
+    <article><h2>Incident summary</h2><button id="summary">Generate from sample telemetry</button></article>
+  </section>
+  <section class="result"><div><span>Status</span><strong id="status">—</strong></div>
+    <div><span>Request ID</span><code id="requestId">—</code></div><div><span>Duration</span><strong id="duration">—</strong></div>
+    <pre id="output">Choose an action to begin.</pre></section>
+  <aside><strong>Responsible AI notice:</strong> AI conclusions are probabilistic, use only supplied aggregate telemetry, and require validation by a human engineer.</aside>
+</main><script src="/static/app.js"></script>
+</body></html>
