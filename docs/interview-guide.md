@@ -3,17 +3,19 @@
 ## 30 seconds
 
 This is a FastAPI reliability lab that deterministically simulates five order outcomes, correlates
-every request through JSON logs and OpenTelemetry, exports safely to Application Insights, and
-uses KQL plus an evidence-grounded local or Azure OpenAI summary to support investigation.
+requests and business events through JSON logs and OpenTelemetry, supports Application Insights
+and KQL investigation workflows, and provides schema-validated Gemini, Groq, Azure OpenAI, and
+deterministic local analysis.
 
 ## Two minutes and architecture
 
 A small browser calls typed FastAPI endpoints. Middleware validates or creates a request ID,
 measures latency, and enriches logs/spans. The service uses configured async delays and typed
 exceptions—never randomness. Central handlers return RFC 7807-style responses. Azure Monitor is
-optional and fails open. Incident aggregates pass validation into a deterministic summarizer or
-Azure OpenAI; provider/validation errors fall back locally. GitHub CI enforces format, lint,
-typing, tests, and coverage; OIDC deploy avoids long-lived Azure credentials.
+optional and fails open. Sanitized telemetry passes through provider-specific Gemini or Groq
+schemas and Pydantic validation; provider failures fall back safely to deterministic local
+analysis. Azure OpenAI remains an optional manual path. GitHub CI enforces format, lint, typing,
+tests, and coverage; OIDC deployment avoids long-lived Azure credentials.
 
 ## Likely technical questions
 
@@ -38,12 +40,37 @@ Responsible AI means evidence-only inputs, uncertainty, constrained output, data
 fallback, and human validation. Azure observability means requests/traces/exceptions, percentiles,
 custom failure dimensions, request IDs, and operation-ID joins.
 
-## Live demo
+## Three-minute live demo
 
-Check readiness; submit success; trigger 504 and 503; show JSON log/request ID; trigger slow 201;
-generate traffic; run a KQL query if Azure is available; summarize the sample; compare evidence.
-If Azure is unavailable, use local JSON logs, response headers, deterministic scenarios, and the
-local summary. Be explicit that dependencies and Azure deployment are simulated/not claimed.
+1. Reset the session and show that polling does not affect business metrics.
+2. Trigger success, validation, timeout, inventory, and slow scenarios.
+3. Compare client errors, server errors, slow successes, and P95 latency.
+4. Open a correlated request timeline and analyze the request with Gemini.
+5. Analyze the session with Groq and explain the separate schema adapters.
+6. Select Local mode to demonstrate deterministic fallback.
+7. Export request and session telemetry.
+8. Explain why Application Insights remains the durable distributed source.
+
+Be explicit that dependencies are simulated and Azure deployment is not currently claimed.
+
+## Portfolio and resume wording
+
+**Portfolio description:** An observable FastAPI reliability lab with bounded process-local
+telemetry, Azure Application Insights integration, KQL investigation workflows, and
+schema-validated AI analysis using Gemini, Groq, Azure OpenAI, and deterministic local fallback.
+
+**Resume bullet before verified Azure deployment:** Built an observable FastAPI reliability
+service with deterministic failure simulation, correlated process-local telemetry, structured
+logging, request/session analysis, and provider-specific schema-validated AI using Gemini, Groq,
+and deterministic local fallback; validated with 116 tests and 92.5% statement coverage.
+
+**Resume bullet after verified Azure deployment — use only after deployment verification:** Built
+and deployed an observable FastAPI reliability service on Azure App Service, correlating requests,
+operational events, failures, and latency through Application Insights; implemented KQL
+investigations and schema-validated AI analysis with Gemini, Groq, and deterministic local
+fallback, supported by 116 tests and 92.5% coverage.
+
+The post-deployment bullet is not currently valid.
 
 ## Current design answers
 

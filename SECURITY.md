@@ -2,7 +2,7 @@
 
 ## Supported version
 
-Only the latest `0.1.x` revision is supported while this portfolio MVP is maintained.
+Only the latest `0.2.x` revision is supported while this portfolio MVP is maintained.
 
 Report vulnerabilities using GitHub private vulnerability reporting after the repository owner
 enables it. Repository owner: configure a separate security contact before public release; do not
